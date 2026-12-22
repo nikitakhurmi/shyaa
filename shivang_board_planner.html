@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Shivang’s Board Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff0f7;--card:#fff;--ink:#4a0d34;--mute:#87476c;--line:#f5c2de;--hi:#b81472;--on:#fff;--mark:#ff9fd3;--red:#b3261e;--green:#24734f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#1e0a18;--card:#33112a;--ink:#ffe9f5;--mute:#e0a8ca;--line:#63264e;--hi:#ff70c1;--on:#2b0620;--mark:#a3125f;--red:#ff9a86;--green:#70d5a6;color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:18px/1.45 'Atkinson Hyperlegible',system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+h1,h2,h3,.big{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0 0 8px;line-height:1.1}
+h3{margin-top:22px}
+main{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+section{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:18px max(18px,calc(50% - 380px)) 40px}
+nav{display:flex;overflow-x:auto;background:var(--card);border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1 0 auto;border:0;border-radius:0;background:none;min-height:58px}
+nav .on{box-shadow:inset 0 5px var(--hi);font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}.go{background:var(--hi);color:var(--on);border-color:var(--hi);font-weight:700}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+.row label{flex:1;display:flex;gap:12px;align-items:center;min-height:34px}
+input[type=checkbox]{width:26px;height:26px;min-height:0;flex:none;accent-color:var(--green)}
+.box{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+.big{font-size:84px}.big mark{background:linear-gradient(transparent 58%,var(--mark) 58%);color:inherit}
+small{color:var(--mute)}.bad{color:var(--red)}.ok{color:var(--green)}
+progress{width:100%;height:12px;accent-color:var(--green)}
+textarea{width:100%;min-height:45vh}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal button{padding:0;min-height:52px}.cal .x{text-decoration:line-through 3px var(--red);color:var(--mute)}
+.cal .t{border:3px solid var(--ink)}.cal .e{background:var(--hi);color:var(--on)}
+#account{background:var(--hi);color:var(--on);padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#account button{background:var(--on);color:var(--hi)}
+#account[hidden]{display:none}
+.box{border:1px solid var(--line);box-shadow:0 8px 24px #c0147a1f;border-radius:22px}
+h2{font-size:32px;color:var(--hi)}button{border-radius:99px}nav button{border-radius:0}.cal button{border-radius:14px}
+input[type=checkbox],progress{accent-color:var(--hi)}
+[hidden]{display:none!important}input,select,textarea{max-width:100%}
+#auth{margin:auto;width:min(420px,92%);text-align:center}#auth input,#auth button{width:100%;margin-top:10px}
+#account span{min-width:0;overflow-wrap:anywhere;font-size:14px}
+</style></head><body>
+<div id="auth" class="box"><h2>Shivang’s Board Planner</h2><p id="auth-msg" role="status">Loading…</p><div id="auth-form" hidden><input id="auth-email" type="email" placeholder="Email address" autocomplete="email"><input id="auth-password" type="password" placeholder="Password" autocomplete="current-password"><button class="go" data-a="login">Log in</button><button data-a="signup">Create account</button></div><div id="auth-retry" hidden><button class="go" data-a="retry">Try again</button><button data-a="logout">Log out</button></div></div>
+<div id="account" hidden><span><b id="who"></b><br><span id="sync-status"></span></span><button data-a="logout">Log out</button></div>
+<main hidden></main><nav hidden></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL="https://iyzsguxmwuqzcvvkfuvv.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_B4p55a5vIsM5Y96hKdVQLg_nOAP5XtE";
+const supabaseClient=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
+let currentUser=null,syncTimer=null,base=null,dirty=false,edits=0,epoch=0,chain=Promise.resolve();
+const KEY='shivang-planner-v1',EXAM='2027-02-08',NEW='2026-12-30',MOCK='2027-02-03';
+const names=('Rotational Dynamics|Mechanical Properties of Fluids|Kinetic Theory of Gases and Radiation|Thermodynamics|Oscillations|Superposition of Waves|Wave Optics|Electrostatics|Current Electricity|Magnetic Fields due to Electric Current|Magnetic Materials|Electromagnetic Induction|AC Circuits|Dual Nature of Radiation and Matter|Structure of Atoms and Nuclei|Semiconductor Devices|'+
+'Solid State|Solutions|Ionic Equilibria|Chemical Thermodynamics|Electrochemistry|Chemical Kinetics|Elements of Groups 16, 17 and 18|Transition and Inner Transition Elements|Coordination Compounds|Halogen Derivatives|Alcohols, Phenols and Ethers|Aldehydes, Ketones and Carboxylic Acids|Amines|Biomolecules|Introduction to Polymer Chemistry|Green Chemistry and Nanochemistry|'+
+'Mathematical Logic|Matrices|Trigonometric Functions|Pair of Straight Lines|Vectors|Line and Plane|Linear Programming|Differentiation|Applications of Derivatives|Indefinite Integration|Definite Integration|Application of Definite Integration|Differential Equations|Probability Distributions|Binomial Distribution').split('|');
+const SUB=['Physics','Chemistry','Maths'],sub=i=>i<16?0:i<32?1:2;
+const REV=[[16,0,32],[17,1,33],[18,2,35],[19,3,36],[20,7,37],[21,8,38],[22,11,23],[24,15,25],[26,30,31],[]];
+const revised=REV.flat(),TABS=['Today','Revision','Chapters','Plan','Weekly','PYQs','Notes','Calendar'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,0)+'-'+String(d.getDate()).padStart(2,0);
+const date=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((date(b)-date(a))/864e5);
+const fmt=s=>date(s).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const fresh=()=>({k:2,man:{},selected:{},pyq:{},todos:[],run:null,days:{'2026-12-20':{rev:[...REV[0]]},'2026-12-21':{rev:[...REV[1]]}}});
+let S=null,noteDate,T=iso(new Date());
+const $=id=>document.getElementById(id);
+const norm=d=>{d.selected=d.selected||{};d.man=d.man||{};d.pyq=d.pyq||{};d.todos=d.todos||[];d.days=d.days||{};d.k=d.k||2;return d};
+const ck=()=>KEY+':'+currentUser.id;
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn('Local storage unavailable')}};
+const cache=()=>write(ck(),{data:S,base,dirty});
+const say=t=>$('sync-status').textContent=t;
+const day=d=>S.days[d]||(S.days[d]={}),get=d=>S.days[d]||{};
+function save(){if(!currentUser||!S)return;dirty=true;edits++;cache();say('Saving…');clearTimeout(syncTimer);syncTimer=setTimeout(sync,700)}
+const count=(i,before)=>Object.entries(S.days).filter(([d])=>!before||d<before).reduce((n,[,v])=>n+(v.done||[]).filter(x=>x==i).length,0);
+const isDone=i=>revised.includes(i)||S.man[i]||count(i)>=S.k;
+const isRev=(i,before)=>Object.entries(S.days).some(([d,v])=>(!before||d<before)&&(v.rev||[]).includes(i));
+/* Re-plans from today, so anything missed moves forward. */
+function plan(){const left=[[],[],[]];names.forEach((n,i)=>{if(S.selected[i]===false||revised.includes(i)||S.man[i])return;for(let j=count(i,T);j<S.k;j++)left[sub(i)].push(i)});
+const out={};let d=T>NEW?T:NEW;while(left.some(a=>a.length)){const o=left.filter(a=>a.length).sort((a,b)=>b.length-a.length);out[d]=o.length>1?[o[0].shift(),o[1].shift()]:o[0].splice(0,2);d=add(d,1)}return out}
+function status(p){const f=Object.keys(p).pop();if(!f)return '<b class="ok">All chapters are complete.</b>';
+if(f<MOCK)return `<b class="ok">Estimated finish: ${fmt(f)}.</b> ${diff(f,MOCK)-1} days left over for PYQs before mocks.`;
+return `<b class="bad">This does not fit. Estimated finish is ${fmt(f)}, inside or after your mock days. Use fewer sessions per chapter or add study time.</b>`}
+const check=(a,v,on,text)=>`<div class="row"><label><input type="checkbox" data-a="${a}" data-v="${v}" ${on?'checked':''}><span>${text}</span></label></div>`;
+const ch=i=>`<b>${SUB[sub(i)]}</b> ${names[i]}`;
+const hrs=d=>(get(d).sec||0)/3600;
+function streak(){let n=0,d=T;if(hrs(d)<6)d=add(d,-1);while(hrs(d)>=6){n++;d=add(d,-1)}return n}
+function sleep(v){if(!v.bed||!v.wake)return '';const m=t=>+t.slice(0,2)*60+ +t.slice(3);return ((m(v.wake)-m(v.bed)+1440)%1440/60).toFixed(1)+' h slept'}
+const clock=()=>{const s=Math.floor((get(T).sec||0)+(S.run&&S.run.d==T?(Date.now()-S.run.t)/1000:0));return [s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,0)).join(':')};
+function views(){const p=plan(),v=get(T),ri=diff('2026-12-20',T);
+let m='';
+(REV[ri]||[]).forEach(i=>m+=check('rev',i,isRev(i),'Revise: '+ch(i)));
+if(ri==9)m+='<p>Catch-up day.</p>';
+const seen={};(p[T]||[]).forEach(i=>{seen[i]=(seen[i]||0)+1;m+=check('study',i+','+seen[i],(v.done||[]).filter(x=>x==i).length>=seen[i],ch(i)+' <small>3 h session</small>')});
+if(T>=MOCK&&T<EXAM)m+=check('mock','',v.mock,'Full past-year mock test, early morning');
+else if(T>=NEW&&!p[T])m+=check('pyqday','',v.pd,'Solve PYQs and revise weak chapters');
+const mins=S.todos.filter(t=>!t.done).reduce((a,t)=>a+(+t.min||0),0);
+const today=`<h2>Hi Shivang</h2><div class="big"><mark>${Math.max(0,diff(T,EXAM))}</mark></div><p>days to Boards, 8 February</p>
+<div class="box"><div class="big" id="clock" style="font-size:52px">${clock()}</div><button class="go" data-a="watch">${S.run?'Stop':'Start'} stopwatch</button> <button data-a="manual">Add minutes</button>
+<p>Target 6 h. Streak: <b>${streak()} days</b>. Total studied: <b>${Object.keys(S.days).reduce((a,d)=>a+hrs(d),0).toFixed(1)} h</b></p><progress max="6" value="${hrs(T)}"></progress></div>
+<h3>Mandatory today</h3>${m||'<p>No chapter tasks today.</p>'}
+<h3>My to-dos and lectures</h3>${S.todos.map((t,i)=>`<div class="row"><label><input type="checkbox" data-a="todo" data-v="${i}" ${t.done?'checked':''}><span>${esc(t.t)} ${t.min?`<small>${+t.min} min</small>`:''}</span></label>${/^https?:/.test(t.url)?`<a href="${esc(t.url)}" target="_blank" style="color:inherit">Open</a>`:''}<button data-a="del" data-v="${i}" aria-label="Delete">✕</button></div>`).join('')}
+<p><small>Lecture time pending: ${Math.floor(mins/60)} h ${mins%60} min</small></p>
+<div class="row"><input id="tt" placeholder="Task or lecture name"><input id="tu" placeholder="Link (optional)"><input id="tm" type="number" placeholder="Minutes" style="width:120px"><button class="go" data-a="addtodo">Add</button></div>
+<h3>Sleep log</h3><div class="row">Slept at <input type="time" data-a="bed" value="${v.bed||''}"> Woke at <input type="time" data-a="wake" value="${v.wake||''}"> <b>${sleep(v)}</b></div>`;
+const rev=`<h2>Revision arc</h2><p>${revised.filter(i=>isRev(i)).length} of 27 chapters revised.</p><progress max="27" value="${revised.filter(i=>isRev(i)).length}"></progress>`+REV.map((a,k)=>`<h3>Day ${k+1}, ${fmt(add('2026-12-20',k))}</h3>`+(a.length?a.map(i=>check('arc',i,isRev(i),ch(i))).join(''):'<p>Catch-up day</p>')).join('');
+const chapters=`<h2>Chapters</h2><p>${status(p)}</p><p><small>Select the chapters you want included in your automatically generated plan. Unselected chapters will be left out.</small></p><div class="row">Sessions of 3 h per new chapter <select data-a="k">${[1,2,3].map(n=>`<option ${n==S.k?'selected':''}>${n}</option>`)}</select></div>`+SUB.map((s,j)=>{const a=names.map((n,i)=>i).filter(i=>sub(i)==j),c=a.filter(isDone).length;return `<h3>${s}: ${c} of ${a.length}</h3><progress max="${a.length}" value="${c}"></progress>`+a.map(i=>isDone(i)
+?`<div class="row"><label><span>${names[i]}</span></label><b class="ok">✓ Completed</b>${S.man[i]&&!revised.includes(i)?`<button data-a="undo" data-v="${i}">Undo</button>`:''}</div>`
+:`<div class="row"><label><input type="checkbox" data-a="select" data-v="${i}" ${S.selected[i]===false?'':'checked'}><span>${names[i]} <small>Include in plan${count(i)?`, ${count(i)}/${S.k} sessions`:''}</small></span></label><button data-a="done" data-v="${i}">Mark done</button></div>`).join('')}).join('');
+const pl=`<h2>Day-by-day plan</h2><p>${status(p)}</p>`+Object.entries(p).map(([d,a])=>{if(d==T){const n={};a=a.filter(i=>(n[i]=(n[i]||0)+1)>(get(T).done||[]).filter(x=>x==i).length)}return a.length?`<div class="box"><h3 style="margin:0">${fmt(d)}</h3>${a.map(i=>`<div>${ch(i)}</div>`).join('')}</div>`:''}).join('')+`<div class="box">After chapters, until 2 Feb: PYQs and weak chapters.</div><div class="box">3 to 7 Feb: one past-year full mock each early morning.</div>`;
+let w='<h2>Weekly review</h2>';for(let s='2026-12-20',n=1;s<EXAM;s=add(s,7),n++){let pc=0,ac=0,h=0,len=0;for(let j=0;j<7;j++){const d=add(s,j);if(d>=EXAM)break;len++;pc+=d<'2026-12-29'?3:d>=NEW&&diff(NEW,d)<10*S.k?2:0;ac+=(get(d).rev||[]).length+(get(d).done||[]).length;h+=hrs(d)}
+w+=`<div class="box"><h3 style="margin:0">Week ${n}, from ${fmt(s)}</h3><div>Tasks: ${ac} done of ${pc} planned</div><progress max="${pc||1}" value="${ac}"></progress><div>Hours: ${h.toFixed(1)} of ${len*6}</div><progress max="${len*6}" value="${h}"></progress></div>`}
+const pyq=`<h2>Past year questions</h2><p>${Object.values(S.pyq).filter(Boolean).length} of 47 chapters done.</p>`+names.map((n,i)=>(i==0||i==16||i==32?`<h3>${SUB[sub(i)]}</h3>`:'')+check('pyq',i,S.pyq[i],n)).join('');
+noteDate=noteDate||T;
+const notes=`<h2>Daily diary</h2><p><input type="date" data-a="ndate" value="${noteDate}"></p><textarea id="note" placeholder="What went well? What needs another look?">${esc(get(noteDate).note||'')}</textarea>`;
+const cal=`<h2>${Math.max(0,diff(T,EXAM))} days left</h2><p>Tap a date to cross it off.</p>`+[[2026,11],[2027,0],[2027,1]].map(([y,mo])=>{const f=new Date(y,mo,1,12);let g='<i></i>'.repeat(f.getDay());for(let d=new Date(f);d.getMonth()==mo;d.setDate(d.getDate()+1)){const s=iso(d);g+=`<button data-a="x" data-v="${s}" class="${get(s).x?'x':''} ${s==T?'t':''} ${s==EXAM?'e':''}">${d.getDate()}</button>`}return `<h3>${f.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</h3><div class="cal">${'SMTWTFS'.split('').map(c=>`<small>${c}</small>`).join('')}${g}</div>`}).join('')+`<h3>Backup</h3><button data-a="export">Download backup</button> <label>Restore <input type="file" data-a="import" accept=".json"></label>`;
+return [today,rev,chapters,pl,w,pyq,notes,cal]}
+const main=document.querySelector('main'),nav=document.querySelector('nav');
+TABS.forEach((t,i)=>{main.appendChild(document.createElement('section'));const b=document.createElement('button');b.textContent=t;b.onclick=()=>main.scrollTo({left:i*main.clientWidth,behavior:'smooth'});nav.appendChild(b)});
+function mark(){const i=Math.round(main.scrollLeft/main.clientWidth);[...nav.children].forEach((b,j)=>b.classList.toggle('on',i==j))}
+main.onscroll=mark;
+function render(){if(!S)return;views().forEach((h,i)=>main.children[i].innerHTML=h);mark()}
+const val=id=>document.getElementById(id).value.trim();
+function stop(){if(!S.run)return;const d=day(S.run.d);d.sec=(d.sec||0)+(Date.now()-S.run.t)/1000;S.run=null}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
+if(a=='signup'||a=='login'){auth(a);return}
+if(a=='logout'){logout();return}
+if(a=='retry'){const u=currentUser;currentUser=null;begin(u);return}
+if(!S)return;
+if(a=='done')S.man[v]=true;
+else if(a=='undo')delete S.man[v];
+else if(a=='watch'){S.run?stop():S.run={t:Date.now(),d:T}}
+else if(a=='manual'){const n=+prompt('Minutes studied (use a minus to correct)');if(n)day(T).sec=Math.max(0,(day(T).sec||0)+n*60)}
+else if(a=='addtodo'){if(!val('tt'))return;S.todos.push({t:val('tt'),url:val('tu'),min:val('tm')})}
+else if(a=='del')S.todos.splice(v,1);
+else if(a=='x')day(v).x=!day(v).x;
+else if(a=='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));l.download='planner-backup-'+T+'.json';l.click();return}
+save();render()});
+document.addEventListener('change',e=>{const el=e.target,a=el.dataset.a,v=el.dataset.v,on=el.checked;if(!a||!S)return;
+if(a=='rev'||a=='arc'){if(on)(day(T).rev=day(T).rev||[]).push(+v);else Object.values(S.days).forEach(d=>d.rev&&(d.rev=d.rev.filter(x=>x!=v)))}
+else if(a=='study'){const i=+v.split(',')[0],d=day(T);d.done=d.done||[];on?d.done.push(i):d.done.splice(d.done.indexOf(i),1)}
+else if(a=='select'){S.selected[v]=on}
+else if(a=='pyq')S.pyq[v]=on;else if(a=='todo')S.todos[v].done=on;
+else if(a=='mock')day(T).mock=on;else if(a=='pyqday')day(T).pd=on;
+else if(a=='k'){names.forEach((n,i)=>{if(!revised.includes(i)&&count(i)>=S.k)S.man[i]=true});S.k=+el.value}else if(a=='bed'||a=='wake')day(T)[a]=el.value;
+else if(a=='ndate')noteDate=el.value||T;
+else if(a=='import'){el.files[0].text().then(t=>{const d=JSON.parse(t);if(!d.days||!d.todos)throw 0;S=norm(d);save();render()}).catch(()=>alert('That file is not a planner backup.'));return}
+save();render()});
+document.addEventListener('input',e=>{if(S&&e.target.id=='note'){day(noteDate).note=e.target.value;save()}});
+setInterval(()=>{if(!S||main.hidden)return;const n=iso(new Date());if(n!=T){T=n;noteDate=n;render()}else if(S.run)document.getElementById('clock').textContent=clock()},1000);
+addEventListener('resize',mark);
+function screen(mode,msg=''){const app=mode=='app';$('auth').hidden=app;$('account').hidden=main.hidden=nav.hidden=!app;
+$('auth-form').hidden=mode!='login';$('auth-retry').hidden=mode!='error';$('auth-msg').textContent=msg}
+function show(){$('who').textContent=currentUser.email;screen('app');render()}
+const table=()=>supabaseClient.from('planner_data');
+function sync(){return chain=chain.then(doSync).catch(e=>{console.error('Cloud sync failed:',e.message||e);say(navigator.onLine?'Sync failed. Changes are kept on this device.':'Offline. Changes are kept on this device.')})}
+async function doSync(){const u=currentUser,ep=epoch;if(!u)return;
+const {data:row,error}=await table().select('data,updated_at').eq('user_id',u.id).maybeSingle();
+if(error)throw error;if(ep!=epoch)return;
+const remote=row&&row.data&&row.data.days?row:null;let changed=false;
+if(remote&&remote.updated_at!==base){
+ const keep=dirty&&S&&confirm('This device has unsynced changes, and your account also changed elsewhere.\n\nOK: keep this device’s version\nCancel: use the cloud version');
+ if(!keep){if(dirty&&S)write(ck()+':replaced',S);S=norm(remote.data);dirty=false;changed=true}
+ base=remote.updated_at;cache()}
+if(!remote){if(!S){const owner=read(KEY+':owner');S=norm((!owner||owner==u.id)&&read(KEY)||fresh());changed=true}dirty=true}
+if(!read(KEY+':owner'))write(KEY+':owner',u.id);
+if(dirty){const n=edits,rec={user_id:u.id,data:JSON.parse(JSON.stringify(S)),updated_at:new Date().toISOString()};
+ const q=row?table().update(rec).eq('user_id',u.id).eq('updated_at',row.updated_at):table().insert(rec);
+ const r=await q.select('updated_at').single();if(r.error)throw r.error;if(ep!=epoch)return;
+ base=r.data.updated_at;dirty=edits!=n;cache();if(dirty)sync()}
+say(dirty?'Saving…':'Synced');if(changed&&!main.hidden)render()}
+function begin(u){if(u&&currentUser&&u.id===currentUser.id)return;
+epoch++;const ep=epoch;clearTimeout(syncTimer);currentUser=u;S=null;base=null;dirty=false;noteDate=T;
+main.querySelectorAll('section').forEach(x=>x.innerHTML='');
+if(!u){$('auth-password').value='';screen('login','Log in to open your planner.');return}
+const c=read(ck());if(c&&c.data){S=norm(c.data);base=c.base;dirty=c.dirty}
+screen('loading','Loading your planner…');
+sync().then(()=>{if(ep!=epoch)return;S?show():screen('error','Could not load your planner. Check your internet connection and try again.')})}
+async function auth(kind){const email=$('auth-email').value.trim(),password=$('auth-password').value;
+if(!email||!password){screen('login','Enter your email and password.');return}
+screen('loading','Please wait…');
+try{const r=kind=='signup'?await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:location.href.split(/[?#]/)[0]}}):await supabaseClient.auth.signInWithPassword({email,password});
+if(r.error)screen('login',r.error.message);else if(r.data.session)begin(r.data.session.user);else screen('login','Check your email to confirm your account, then log in.')}
+catch(e){screen('login','Could not reach the server. Try again.')}}
+async function logout(){clearTimeout(syncTimer);if(S&&S.run){stop();save();clearTimeout(syncTimer)}
+if(dirty)await sync();
+const {error}=await supabaseClient.auth.signOut({scope:'local'});
+if(error){alert('Could not log out: '+error.message);return}begin(null)}
+addEventListener('online',()=>currentUser&&sync());
+document.addEventListener('visibilitychange',()=>{if(currentUser&&!document.hidden)sync()});
+if(supabaseClient)supabaseClient.auth.onAuthStateChange((_e,session)=>setTimeout(()=>begin(session?.user||null),0));
+else screen('loading','The login service could not load. Check your internet connection and reload.');
+</script></body></html>

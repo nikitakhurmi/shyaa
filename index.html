@@ -40,6 +40,7 @@ input[type=checkbox],progress{accent-color:var(--hi)}
 #account span{min-width:0;overflow-wrap:anywhere;font-size:14px}
 #night{position:fixed;inset:0;z-index:20;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#24103a;color:#fff}
 #night button:not(.go){color:#4a0d34;background:#fff}.box.dayDone{background:#d8f3e3;color:#124b30;border-color:#24734f}
+#account:not(.warn){display:none}
 </style></head><body>
 <div id="auth" class="box"><h2>Shivang’s Board Planner</h2><p id="auth-msg" role="status">Loading…</p><div id="auth-form" hidden><input id="auth-email" type="email" placeholder="Email address" autocomplete="email"><input id="auth-password" type="password" placeholder="Password" autocomplete="current-password"><button class="go" data-a="login">Log in</button><button data-a="signup">Create account</button></div><div id="auth-retry" hidden><button class="go" data-a="retry">Try again</button><button data-a="logout">Log out</button></div></div>
 <div id="account" hidden><span><b id="who"></b><br><span id="sync-status"></span></span><button data-a="logout">Log out</button></div>
@@ -70,7 +71,7 @@ const ck=()=>KEY+':'+currentUser.id;
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn('Local storage unavailable')}};
 const cache=()=>write(ck(),{data:S,base,dirty});
-const say=t=>$('sync-status').textContent=t;
+const say=t=>{$('sync-status').textContent=t;if($('sync2'))$('sync2').textContent=t;$('account').classList.toggle('warn',/fail|offline/i.test(t))};
 const day=d=>S.days[d]||(S.days[d]={}),get=d=>S.days[d]||{};
 function save(){if(!currentUser||!S)return;dirty=true;edits++;cache();say('Saving…');clearTimeout(syncTimer);syncTimer=setTimeout(sync,700)}
 const count=(i,before)=>Object.entries(S.days).filter(([d])=>!before||d<before).reduce((n,[,v])=>n+(v.done||[]).filter(x=>x==i).length,0);
@@ -116,7 +117,7 @@ w+=`<div class="box"><h3 style="margin:0">Week ${n}, from ${fmt(s)}</h3><div>Tas
 const pyq=`<h2>Past year questions</h2><p>${Object.values(S.pyq).filter(Boolean).length} of 47 chapters done.</p>`+names.map((n,i)=>(i==0||i==16||i==32?`<h3>${SUB[sub(i)]}</h3>`:'')+check('pyq',i,S.pyq[i],n)).join('');
 noteDate=noteDate||T;
 const notes=`<h2>Daily diary</h2><p><input type="date" data-a="ndate" value="${noteDate}"></p><textarea id="note" placeholder="What went well? What needs another look?">${esc(get(noteDate).note||'')}</textarea>`;
-const cal=`<h2>${Math.max(0,diff(T,EXAM))} days left</h2><p>Tap a date to cross it off.</p>`+[[2026,11],[2027,0],[2027,1]].map(([y,mo])=>{const f=new Date(y,mo,1,12);let g='<i></i>'.repeat(f.getDay());for(let d=new Date(f);d.getMonth()==mo;d.setDate(d.getDate()+1)){const s=iso(d);g+=`<button data-a="x" data-v="${s}" class="${get(s).x?'x':''} ${s==T?'t':''} ${s==EXAM?'e':''}">${d.getDate()}</button>`}return `<h3>${f.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</h3><div class="cal">${'SMTWTFS'.split('').map(c=>`<small>${c}</small>`).join('')}${g}</div>`}).join('')+`<h3>Backup</h3><button data-a="export">Download backup</button> <label>Restore <input type="file" data-a="import" accept=".json"></label>`;
+const cal=`<h2>${Math.max(0,diff(T,EXAM))} days left</h2><p>Tap a date to cross it off.</p>`+[[2026,11],[2027,0],[2027,1]].map(([y,mo])=>{const f=new Date(y,mo,1,12);let g='<i></i>'.repeat(f.getDay());for(let d=new Date(f);d.getMonth()==mo;d.setDate(d.getDate()+1)){const s=iso(d);g+=`<button data-a="x" data-v="${s}" class="${get(s).x?'x':''} ${s==T?'t':''} ${s==EXAM?'e':''}">${d.getDate()}</button>`}return `<h3>${f.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</h3><div class="cal">${'SMTWTFS'.split('').map(c=>`<small>${c}</small>`).join('')}${g}</div>`}).join('')+`<h3>Account</h3><p>${esc(currentUser.email)}<br><small id="sync2">${$('sync-status').textContent}</small></p><button data-a="logout">Log out</button><h3>Backup</h3><button data-a="export">Download backup</button> <label>Restore <input type="file" data-a="import" accept=".json"></label>`;
 return [today,rev,chapters,pl,w,pyq,notes,cal]}
 const main=document.querySelector('main'),nav=document.querySelector('nav');
 TABS.forEach((t,i)=>{main.appendChild(document.createElement('section'));const b=document.createElement('button');b.textContent=t;b.onclick=()=>main.scrollTo({left:i*main.clientWidth,behavior:'smooth'});nav.appendChild(b)});
@@ -221,7 +222,7 @@ const q=(h,c)=>h.querySelector(c),hms=s=>[s/3600,s/60%60,s%60].map(x=>String(Mat
 function build(){const h=C.host();if(!h)return null;if(q(h,'.tg,.tgl'))return h;
  if(!C.uid()){h.innerHTML=C.login?'<div class="tgl"><h2>Together</h2><p>Log in to see each other.</p><input class="em" type="email" placeholder="Email"><input class="pw" type="password" placeholder="Password"><button class="in">Log in</button><p class="msg"></p></div>':'';
   const b=q(h,'.in');if(b)b.onclick=async()=>{const {error}=await C.client.auth.signInWithPassword({email:q(h,'.em').value.trim(),password:q(h,'.pw').value});if(error)q(h,'.msg').textContent=error.message;else{h.innerHTML='';tick()}};return h}
- h.innerHTML=[other,C.me].map(k=>`<div class="tg ${k}" data-k="${k}"><h2 style="color:inherit">${k===C.me?'You':who[k].name}</h2><svg viewBox="0 0 210 155"></svg><div class="st"></div><div class="time"></div><p class="rm"></p>${k===C.me?'<input class="ri" maxlength="140" placeholder="Remark: what are you doing?"><button class="rb">Save remark</button>':''}</div>`).join('')+'<p class="msg"></p>';
+ h.innerHTML=(C.me==='shiv'?'<h2 style="text-align:center">TOGETHER</h2>':'')+[other,C.me].map(k=>`<div class="tg ${k}" data-k="${k}"><h2 style="color:inherit">${k===C.me?'You':who[k].name}</h2><svg viewBox="0 0 210 155"></svg><div class="st"></div><div class="time"></div><p class="rm"></p>${k===C.me?'<input class="ri" maxlength="140" placeholder="Remark: what are you doing?"><button class="rb">Save remark</button>':''}</div>`).join('')+'<p class="msg"></p>';
  q(h,'.rb').onclick=()=>{note=q(h,'.ri').value.trim();q(h,'.ri').value='';send({remark:note})};return h}
 function paint(){const h=build();if(!h||!C.uid())return;h.querySelectorAll('.tg').forEach(el=>{const k=el.dataset.k,mine=k===C.me,me=mine&&C.state(),x=rows[k]||{},age=x.updated_at?(Date.now()-new Date(x.updated_at))/1000:0;
  const on=me?me.on:!!x.studying&&age<43200,sec=me?me.sec:(x.sec||0)+(on?age:0),ch=me?me.ch:x.chapter;

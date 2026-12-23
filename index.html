@@ -56,7 +56,7 @@ const names=('Rotational Dynamics|Mechanical Properties of Fluids|Kinetic Theory
 'Mathematical Logic|Matrices|Trigonometric Functions|Pair of Straight Lines|Vectors|Line and Plane|Linear Programming|Differentiation|Applications of Derivatives|Indefinite Integration|Definite Integration|Application of Definite Integration|Differential Equations|Probability Distributions|Binomial Distribution').split('|');
 const SUB=['Physics','Chemistry','Maths'],sub=i=>i<16?0:i<32?1:2;
 const REV=[[16,0,32],[17,1,33],[18,2,35],[19,3,36],[20,7,37],[21,8,38],[22,11,23],[24,15,25],[26,30,31],[]];
-const revised=REV.flat(),TABS=['Today','Revision','Chapters','Plan','Weekly','PYQs','Notes','Calendar'];
+const revised=REV.flat(),TABS=['Today','Revision','Chapters','Plan','Weekly','PYQs','Notes','Calendar','Together'];
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,0)+'-'+String(d.getDate()).padStart(2,0);
 const date=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
 const diff=(a,b)=>Math.round((date(b)-date(a))/864e5);
@@ -206,4 +206,34 @@ addEventListener('online',()=>currentUser&&sync());
 document.addEventListener('visibilitychange',()=>{if(currentUser&&!document.hidden)sync()});
 if(supabaseClient)supabaseClient.auth.onAuthStateChange((_e,session)=>setTimeout(()=>begin(session?.user||null),0));
 else screen('loading','The login service could not load. Check your internet connection and reload.');
+</script>
+<script>
+function together(C){
+const heart=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M0 6C-12-2-6-12 0-5C6-12 12-2 0 6Z" fill="#ff6fae"/>`;
+function head(g,x,y,open){const h=g?'#6B3A2A':'#3F2A22',eye=e=>open?`<ellipse cx="${e}" cy="${y+6}" rx="6" ry="8" fill="#2C1B16"/><circle cx="${e+2}" cy="${y+3}" r="2.6" fill="#fff"/><circle cx="${e-2}" cy="${y+9}" r="1.3" fill="#fff"/>`:`<path d="M${e-6} ${y+6}q6 6 12 0" fill="none" stroke="#2C1B16" stroke-width="2.5" stroke-linecap="round"/>`;
+return`${g?`<circle cx="${x-38}" cy="${y-8}" r="15" fill="${h}"/><circle cx="${x+38}" cy="${y-8}" r="15" fill="${h}"/>`:''}<circle cx="${x}" cy="${y}" r="40" fill="${h}"/><ellipse cx="${x}" cy="${y+7}" rx="35" ry="32" fill="#FFD9BF"/><path d="M${x-36} ${y+2}Q${x-34} ${y-36} ${x+4} ${y-34}Q${x+36} ${y-30} ${x+36} ${y+2}Q${x+22} ${y-12} ${x+8} ${y-16}Q${x-6} ${y-2} ${x-36} ${y+2}Z" fill="${h}"/>${g?`<path d="M${x+18} ${y-30}l-12-8v16zM${x+18} ${y-30}l12-8v16z" fill="#D4537E"/>`:''}${eye(x-14)}${eye(x+14)}<ellipse cx="${x-23}" cy="${y+18}" rx="7" ry="4.5" fill="#F59AAE"/><ellipse cx="${x+23}" cy="${y+18}" rx="7" ry="4.5" fill="#F59AAE"/><path d="M${x-6} ${y+18}q3 5 6 0q3 5 6 0" fill="none" stroke="#7A3B2E" stroke-width="2"/>`}
+function art(g,on){const c=g?'#ED93B1':'#85B7EB';
+if(on)return`${heart(30,40,1.1)}${heart(184,30,.8)}<g class="tgb"><rect x="80" y="92" width="50" height="46" rx="20" fill="${c}"/>${head(g,105,60,true)}<circle cx="140" cy="112" r="19" fill="#FAC775" stroke="#BA7517" stroke-width="4"/><rect x="135" y="85" width="10" height="8" rx="3" fill="#BA7517"/><path d="M140 112v-11M140 112l8 5" stroke="#633806" stroke-width="3" stroke-linecap="round"/><circle cx="124" cy="117" r="8" fill="#FFD9BF"/><circle cx="80" cy="112" r="8" fill="#FFD9BF"/></g><ellipse cx="92" cy="142" rx="12" ry="7" fill="#5E5E5E"/><ellipse cx="118" cy="142" rx="12" ry="7" fill="#5E5E5E"/>`;
+return`<ellipse cx="108" cy="128" rx="92" ry="18" fill="#fff" opacity=".55"/><g class="tgb">${head(g,76,82,false)}<rect x="82" y="102" width="102" height="38" rx="19" fill="${c}"/>${heart(132,120,1)}<circle cx="86" cy="112" r="9" fill="#FFD9BF"/></g><text x="130" y="62" font-size="16" fill="#534AB7">z</text><text x="146" y="46" font-size="22" fill="#534AB7">Z</text>`}
+const css=document.createElement('style');css.textContent=`.tg{border-radius:24px;padding:16px;margin:12px 0;text-align:center}.tg.shiv{background:linear-gradient(160deg,#ffe3f2,#ff9fd3);color:#4a0d34}.tg.nik{background:linear-gradient(135deg,#4b3fe4,#8b3fd0);color:#fff}.tg svg{width:230px;max-width:100%}.tg .time{font-size:44px;font-weight:800}.tg input,.tg button,.tgl input,.tgl button{font:inherit;padding:10px;margin:4px;border-radius:12px;border:1px solid #c9c4ee;background:#fff;color:#222}.tg input{width:90%}.tgb{animation:tgb .9s ease-in-out infinite alternate}@keyframes tgb{to{transform:translateY(-5px)}}@media(prefers-reduced-motion:reduce){.tgb{animation:none}}`;document.head.appendChild(css);
+const other=C.me==='nik'?'shiv':'nik',who={shiv:{name:'Shivang',girl:false},nik:{name:'Nikita',girl:true}},rows={};let sig='',note='',busy=false,loaded=false;
+const q=(h,c)=>h.querySelector(c),hms=s=>[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':');
+function build(){const h=C.host();if(!h)return null;if(q(h,'.tg,.tgl'))return h;
+ if(!C.uid()){h.innerHTML=C.login?'<div class="tgl"><h2>Together</h2><p>Log in to see each other.</p><input class="em" type="email" placeholder="Email"><input class="pw" type="password" placeholder="Password"><button class="in">Log in</button><p class="msg"></p></div>':'';
+  const b=q(h,'.in');if(b)b.onclick=async()=>{const {error}=await C.client.auth.signInWithPassword({email:q(h,'.em').value.trim(),password:q(h,'.pw').value});if(error)q(h,'.msg').textContent=error.message;else{h.innerHTML='';tick()}};return h}
+ h.innerHTML=[other,C.me].map(k=>`<div class="tg ${k}" data-k="${k}"><h2 style="color:inherit">${k===C.me?'You':who[k].name}</h2><svg viewBox="0 0 210 155"></svg><div class="st"></div><div class="time"></div><p class="rm"></p>${k===C.me?'<input class="ri" maxlength="140" placeholder="Remark: what are you doing?"><button class="rb">Save remark</button>':''}</div>`).join('')+'<p class="msg"></p>';
+ q(h,'.rb').onclick=()=>{note=q(h,'.ri').value.trim();q(h,'.ri').value='';send({remark:note})};return h}
+function paint(){const h=build();if(!h||!C.uid())return;h.querySelectorAll('.tg').forEach(el=>{const k=el.dataset.k,mine=k===C.me,me=mine&&C.state(),x=rows[k]||{},age=x.updated_at?(Date.now()-new Date(x.updated_at))/1000:0;
+ const on=me?me.on:!!x.studying&&age<43200,sec=me?me.sec:(x.sec||0)+(on?age:0),ch=me?me.ch:x.chapter;
+ if(el.dataset.on!==String(on)){el.dataset.on=on;q(el,'svg').innerHTML=art(who[k].girl,on)}
+ q(el,'.st').textContent=!me&&!x.updated_at?'No update yet':(on?'Studying'+(ch?': '+ch:''):'On a break')+(!me&&age>43200?' (old, from '+new Date(x.updated_at).toLocaleDateString('en-IN')+')':'');
+ q(el,'.time').textContent=hms(Math.max(0,sec));const r=mine?note:x.remark;q(el,'.rm').textContent=r?'“'+r+'”':''})}
+const fail=e=>{const h=C.host(),m=h&&q(h,'.msg');if(m)m.textContent=e?'Not connected: '+e.message:''};
+async function send(extra){const s=C.state();if(!C.uid()||!s)return;const {error}=await C.client.from('live_status').upsert({who:C.me,studying:s.on,sec:Math.floor(s.sec),chapter:s.ch||'',updated_at:new Date().toISOString(),...extra});fail(error);if(error)sig=''}
+async function pull(){const {data,error}=await C.client.from('live_status').select('*');fail(error);if(error)return;data.forEach(r=>rows[r.who]=r);if(!loaded){loaded=true;note=rows[C.me]?.remark||''}}
+let n=0;async function tick(){if(busy||!C.client)return;busy=true;try{if(C.uid()){const s=C.state();if(s){const g=[s.on,s.ch,Math.round((s.on?Date.now()/1000-s.sec:s.sec)/10)].join('|');if(g!==sig){sig=g;await send()}}if(!loaded||(n++%5===0&&!document.hidden))await pull()}else{loaded=false;sig=''}paint()}finally{busy=false}}
+setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){n=0;tick()}});tick();
+return{paint,reset(){const h=C.host();if(h)h.innerHTML=''}}}
+together({me:'shiv',client:supabaseClient,host:()=>main.children[TABS.indexOf('Together')],uid:()=>currentUser&&S?currentUser.id:null,
+state:()=>S?{on:!!S.run,sec:(get(T).sec||0)+(S.run&&S.run.d===T?(Date.now()-S.run.t)/1000:0),ch:''}:null});
 </script></body></html>
